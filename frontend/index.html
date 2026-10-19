@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WhatsApp Chat-to-Invoice — Dashboard</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon">💬</span>
+      <div>
+        <div class="brand-name">WhatsApp Chat-to-Invoice</div>
+        <div class="brand-sub">Orders in chat → invoices in QuickBooks / Xero</div>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-tab="overview">Overview</button>
+      <button class="tab" data-tab="invoices">Invoices <span class="tab-count" id="countInvoices"></span></button>
+      <button class="tab" data-tab="new">+ New Invoice</button>
+      <button class="tab" data-tab="parse">Chat Parser</button>
+      <button class="tab" data-tab="customers">Customers</button>
+      <button class="tab" data-tab="integrations">Integrations</button>
+      <button class="tab" data-tab="settings">Settings</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ================= OVERVIEW ================= -->
+    <section id="tab-overview" class="panel active">
+      <div class="card how">
+        <h2>How it works</h2>
+        <div class="flow">
+          <div class="step"><div class="step-n">1</div><div class="step-t">WhatsApp message arrives</div><div class="step-d">Customer sends an order in chat (via WhatsApp Cloud API webhook).</div></div>
+          <div class="flow-arrow">→</div>
+          <div class="step"><div class="step-n">2</div><div class="step-t">AI parses the order</div><div class="step-d">Groq (free tier) extracts items, quantities, prices &amp; customer — regex engine as fallback.</div></div>
+          <div class="flow-arrow">→</div>
+          <div class="step"><div class="step-n">3</div><div class="step-t">Invoice is generated</div><div class="step-d">Professional PDF invoice is created and sent back to the customer on WhatsApp.</div></div>
+          <div class="flow-arrow">→</div>
+          <div class="step"><div class="step-n">4</div><div class="step-t">Synced to accounting</div><div class="step-d">Approved invoices are pushed to <b>QuickBooks Online</b> and/or <b>Xero</b> automatically.</div></div>
+        </div>
+        <p class="muted small">This page is the standalone static dashboard (works offline, data in your browser via localStorage). The Python backend in <code>../backend</code> powers the live WhatsApp webhook, AI parsing and accounting pushes — deploy it and point the dashboard at it from <b>Settings → Backend URL</b>.</p>
+      </div>
+
+      <div class="stat-grid" id="statGrid"></div>
+
+      <div class="card">
+        <div class="row-between"><h2>Revenue — last 6 months (paid)</h2></div>
+        <div class="bars" id="revBars"></div>
+      </div>
+
+      <div class="card">
+        <div class="row-between"><h2>Recent invoices</h2><button class="btn small" data-goto="invoices">View all</button></div>
+        <div id="recentList"></div>
+      </div>
+    </section>
+
+    <!-- ================= INVOICES ================= -->
+    <section id="tab-invoices" class="panel">
+      <div class="row-between wrap">
+        <h2>Invoices</h2>
+        <div class="row gap">
+          <input class="input" id="invSearch" placeholder="Search number / customer…">
+          <select class="input" id="invFilter">
+            <option value="all">All statuses</option>
+            <option value="draft">Draft</option>
+            <option value="sent">Sent</option>
+            <option value="paid">Paid</option>
+          </select>
+          <button class="btn primary" data-goto="new">+ New invoice</button>
+          <button class="btn" data-goto="parse">Parse chat</button>
+        </div>
+      </div>
+      <div class="card table-wrap">
+        <table class="table">
+          <thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th class="num">Total</th><th>Status</th><th>Source</th><th>Actions</th></tr></thead>
+          <tbody id="invRows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ================= NEW INVOICE ================= -->
+    <section id="tab-new" class="panel">
+      <h2>New invoice</h2>
+      <div class="grid-2">
+        <div class="card">
+          <div class="grid-2">
+            <label>Invoice number<input class="input" id="niNumber"></label>
+            <label>Date<input class="input" id="niDate" type="date"></label>
+          </div>
+          <div class="grid-2">
+            <label>Customer name*<input class="input" id="niName" placeholder="e.g. Rahul Sharma" required></label>
+            <label>Customer phone / WhatsApp<input class="input" id="niPhone" placeholder="e.g. 919876543210"></label>
+          </div>
+          <h3>Line items</h3>
+          <div id="niItems"></div>
+          <button class="btn small" id="niAddItem">+ Add item</button>
+          <div class="grid-2" style="margin-top:12px">
+            <label>Tax %<input class="input" id="niTax" type="number" min="0" max="100" step="0.01" value="0"></label>
+            <label>Notes (optional)<input class="input" id="niNotes" placeholder="Payment terms, thank-you note…"></label>
+          </div>
+          <div class="row-end gap" style="margin-top:14px">
+            <button class="btn" id="niClear">Clear</button>
+            <button class="btn primary" id="niSave">Save invoice</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Live preview</h3>
+          <div class="preview" id="niPreview"></div>
+          <button class="btn" id="niPrint" style="margin-top:10px">🖨️ Print / PDF</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= CHAT PARSER ================= -->
+    <section id="tab-parse" class="panel">
+      <h2>WhatsApp order simulator</h2>
+      <p class="muted">Paste a chat-style order message. The built-in parser (regex + lightweight NLP rules, runs 100% in your browser) extracts the customer, items, quantities and prices into a draft invoice. Try the example, then paste a real one.</p>
+      <div class="grid-2">
+        <div class="card">
+          <label>Paste order chat
+            <textarea class="input" id="pcText" rows="9">Hi I am Rahul Sharma
+2x paneer tikka @ 250
+1 naan - 60
+3x gulab jamun 40 each
+GST 5%</textarea>
+          </label>
+          <div class="row gap" style="margin-top:10px">
+            <button class="btn primary" id="pcParse">Parse message</button>
+            <button class="btn" id="pcExample">Load example</button>
+          </div>
+          <div id="pcSkipped" class="skipped"></div>
+        </div>
+        <div class="card">
+          <h3>Parsed result</h3>
+          <div class="grid-2">
+            <label>Customer name<input class="input" id="pcName"></label>
+            <label>Phone / WhatsApp<input class="input" id="pcPhone"></label>
+          </div>
+          <div id="pcItems"></div>
+          <div class="grid-2" style="margin-top:10px">
+            <label>Tax %<input class="input" id="pcTax" type="number" min="0" max="100" step="0.01" value="0"></label>
+            <div class="totals" id="pcTotals"></div>
+          </div>
+          <div class="row-end" style="margin-top:12px">
+            <button class="btn primary" id="pcCreate" disabled>Create draft invoice</button>
+          </div>
+          <p class="muted small">Review the parsed items before creating — edit any row inline. The parser understands patterns like <code>2x item @ 250</code>, <code>3x naan 60 each</code>, <code>item - 250</code>, <code>₹250</code> / <code>Rs. 250</code>, and <code>GST 5%</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= CUSTOMERS ================= -->
+    <section id="tab-customers" class="panel">
+      <div class="row-between"><h2>Customers <span class="muted small">(auto-built from invoices)</span></h2></div>
+      <div class="card table-wrap">
+        <table class="table">
+          <thead><tr><th>Name</th><th>Phone</th><th class="num">Invoices</th><th class="num">Billed</th><th class="num">Paid</th><th>Last invoice</th><th></th></tr></thead>
+          <tbody id="custRows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ================= INTEGRATIONS ================= -->
+    <section id="tab-integrations" class="panel">
+      <h2>Accounting integrations</h2>
+      <p class="muted">Paste your developer keys to go live. Keys are stored <b>only in this browser</b> (localStorage) — never sent anywhere until you approve a sync through the backend. The <b>Test connection</b> button validates the key format locally and shows exactly what would sync.</p>
+      <div class="grid-2">
+        <div class="card int-card">
+          <div class="int-head"><span class="int-logo qb">qb</span><div><h3>QuickBooks Online</h3><div class="muted small">Intuit Developer — Accounting API</div></div><span class="conn-pill" id="qbPill">Not connected</span></div>
+          <label>Client ID<input class="input mono" id="qbClientId" placeholder="e.g. ABcdEfGhIjKlMnOpQrStUv"></label>
+          <label>Client secret<input class="input mono" id="qbClientSecret" type="password" placeholder="Client secret"></label>
+          <label>Realm / Company ID <span class="muted small">(optional, for sync preview)</span><input class="input mono" id="qbRealm" placeholder="e.g. 934145123456"></label>
+          <div class="row gap" style="margin-top:10px">
+            <button class="btn" id="qbTest">Test connection</button>
+            <button class="btn primary" id="qbSave">Save keys</button>
+            <button class="btn danger-ghost" id="qbClear">Remove</button>
+          </div>
+          <div class="test-out" id="qbOut" hidden></div>
+        </div>
+        <div class="card int-card">
+          <div class="int-head"><span class="int-logo xero">X</span><div><h3>Xero</h3><div class="muted small">Xero Developer — Accounting API</div></div><span class="conn-pill" id="xeroPill">Not connected</span></div>
+          <label>Client ID<input class="input mono" id="xeroClientId" placeholder="Xero app client ID"></label>
+          <label>Client secret<input class="input mono" id="xeroClientSecret" type="password" placeholder="Client secret"></label>
+          <label>Tenant ID <span class="muted small">(optional, for sync preview)</span><input class="input mono" id="xeroTenant" placeholder="Xero tenant ID"></label>
+          <div class="row gap" style="margin-top:10px">
+            <button class="btn" id="xeroTest">Test connection</button>
+            <button class="btn primary" id="xeroSave">Save keys</button>
+            <button class="btn danger-ghost" id="xeroClear">Remove</button>
+          </div>
+          <div class="test-out" id="xeroOut" hidden></div>
+        </div>
+      </div>
+      <div class="card note-card">
+        <h3>How live sync works</h3>
+        <ol class="tight">
+          <li>Create an app at <b>developer.intuit.com</b> (QuickBooks) and/or <b>developer.xero.com</b> (Xero) and copy the Client ID / secret here.</li>
+          <li>Deploy the Python backend (<code>../backend</code>) — it performs the OAuth2 flow and holds the refresh tokens server-side.</li>
+          <li>Approve an invoice in this dashboard → the backend pushes it to QuickBooks/Xero via their official APIs.</li>
+        </ol>
+        <p class="muted small">⚠️ Real accounting sync requires OAuth2 through the backend — API keys alone cannot push invoices from a static page. Until you connect, approved invoices are marked <b>pending_credentials</b> in the sync log.</p>
+      </div>
+    </section>
+
+    <!-- ================= SETTINGS ================= -->
+    <section id="tab-settings" class="panel">
+      <h2>Settings</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Business profile</h3>
+          <label>Business name<input class="input" id="sBiz"></label>
+          <label>Address / tagline<input class="input" id="sAddr"></label>
+          <div class="grid-2">
+            <label>Currency symbol<input class="input" id="sCur" maxlength="4"></label>
+            <label>Default tax %<input class="input" id="sTax" type="number" min="0" max="100" step="0.01"></label>
+          </div>
+          <label>Invoice prefix<input class="input" id="sPrefix" placeholder="INV"></label>
+          <button class="btn primary" id="sSave">Save settings</button>
+        </div>
+        <div class="card">
+          <h3>Backend (optional)</h3>
+          <p class="muted small">Point this dashboard at your deployed Python backend to use the live WhatsApp webhook, AI parsing and accounting pushes. Leave empty for standalone mode.</p>
+          <label>Backend URL<input class="input mono" id="sBackend" placeholder="https://your-app.onrender.com"></label>
+          <div class="row gap" style="margin-top:10px">
+            <button class="btn" id="sBackendCheck">Check backend</button>
+            <button class="btn primary" id="sBackendSave">Save URL</button>
+          </div>
+          <div class="test-out" id="backendOut" hidden></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Data</h3>
+        <div class="row gap">
+          <button class="btn" id="dExport">⬇ Export data (JSON)</button>
+          <button class="btn" id="dImportBtn">⬆ Import data</button>
+          <input type="file" id="dImport" accept="application/json" hidden>
+          <button class="btn danger" id="dClear">Delete all local data</button>
+        </div>
+        <p class="muted small">All invoices, customers and keys live in this browser's localStorage. Export regularly as a backup.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot muted small">WhatsApp Chat-to-Invoice · static dashboard · data stored locally in your browser</footer>
+</div>
+
+<!-- invoice view modal -->
+<div class="modal" id="invModal" hidden>
+  <div class="modal-box wide">
+    <div class="row-between"><h3 id="invModalTitle">Invoice</h3><button class="btn small" data-close-modal>✕</button></div>
+    <div id="invModalBody"></div>
+    <div class="row-end gap" style="margin-top:12px">
+      <button class="btn danger-ghost" id="invModalDelete">Delete</button>
+      <button class="btn" id="invModalPrint">🖨️ Print / PDF</button>
+      <button class="btn primary" id="invModalPaid">Mark paid</button>
+    </div>
+  </div>
+</div>
+
+<!-- printable invoice (print only) -->
+<div id="printArea"></div>
+<div id="toast" class="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
