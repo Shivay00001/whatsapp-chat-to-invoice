@@ -1,0 +1,17 @@
+# Render Blueprint for WhatsApp Chat-to-Invoice — one-click deploy from GitHub.
+# Render Dashboard -> New -> Blueprint -> select the whatsapp-chat-to-invoice repo.
+# Creates: web service (FastAPI) + SQLite (local file; Postgres optional later).
+# After deploy: set GROQ_API_KEY in Render Dashboard -> Environment.
+# Frontend (Cloudflare Pages) points at this URL via Settings -> Backend URL.
+services:
+  - type: web
+    name: whatsapp-invoice
+    runtime: python
+    plan: free
+    buildCommand: "pip install -r requirements.txt"
+    startCommand: "uvicorn backend.app:app --host 0.0.0.0 --port $PORT"
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.0
+      - key: GROQ_API_KEY
+        sync: false
