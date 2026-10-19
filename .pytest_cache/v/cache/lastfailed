@@ -1,0 +1,3 @@
+{
+  "tests/test_app.py::test_approve_marks_sent_and_logs_sync": true
+}
