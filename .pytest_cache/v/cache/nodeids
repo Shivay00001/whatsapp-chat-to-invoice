@@ -1,0 +1,23 @@
+[
+  "tests/test_app.py::test_approve_idempotent_reapprove",
+  "tests/test_app.py::test_approve_marks_approved_and_logs_sync",
+  "tests/test_app.py::test_approve_marks_sent_and_logs_sync",
+  "tests/test_app.py::test_create_invoice_from_text",
+  "tests/test_app.py::test_create_invoice_validation",
+  "tests/test_app.py::test_dashboard_stats",
+  "tests/test_app.py::test_health",
+  "tests/test_app.py::test_invoice_number_unique_after_delete",
+  "tests/test_app.py::test_invoice_pdf",
+  "tests/test_app.py::test_invoice_pdf_content",
+  "tests/test_app.py::test_parse_empty_items",
+  "tests/test_app.py::test_parse_regex",
+  "tests/test_app.py::test_parse_tricky_inputs",
+  "tests/test_app.py::test_parse_validation",
+  "tests/test_app.py::test_settings_no_secrets",
+  "tests/test_app.py::test_webhook_bad_json",
+  "tests/test_app.py::test_webhook_ignores_non_text_messages",
+  "tests/test_app.py::test_webhook_non_object_payload",
+  "tests/test_app.py::test_webhook_receive_creates_invoice",
+  "tests/test_app.py::test_webhook_verify_bad",
+  "tests/test_app.py::test_webhook_verify_ok"
+]
