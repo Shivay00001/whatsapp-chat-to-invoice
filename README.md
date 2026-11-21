@@ -1,5 +1,7 @@
 # WhatsApp Chat-to-Invoice
 
+Built by [VisionQuantech](https://visionquantech.com) — AI agents, apps & tools for small businesses.
+
 **B2B tool:** WhatsApp orders → auto-generated invoices → pushed to QuickBooks/Xero.
 
 ## What it does
